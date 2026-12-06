@@ -1,0 +1,75 @@
+# Reviewed coursework paths. The submission builder also verifies their contents.
+*
+!*/
+!/.gitattributes
+!/.gitignore
+!/1 task/task1.xlsx
+!/1 task/Задание по вебинару 1.txt
+!/2 task/task2.xlsx
+!/2 task/задание2_3.txt
+!/3 task/README.md
+!/3 task/docs/c4-component.md
+!/3 task/docs/c4-container.md
+!/3 task/docs/layered-architecture.md
+!/3 task/docs/openapi.yaml
+!/3 task/docs/rationale.md
+!/3 task/task3.md
+!/4 task/.env.example
+!/4 task/README.md
+!/4 task/cmd/sms-parser/main.go
+!/4 task/docs/checks.md
+!/4 task/docs/openapi.yaml
+!/4 task/go.mod
+!/4 task/hometask4.md
+!/4 task/internal/adapters/inbound/http/http.go
+!/4 task/internal/adapters/inbound/http/http_test.go
+!/4 task/internal/adapters/inbound/http/integration_test.go
+!/4 task/internal/adapters/inbound/http/metrics.go
+!/4 task/internal/adapters/outbound/journal.go
+!/4 task/internal/adapters/outbound/journal_test.go
+!/4 task/internal/adapters/resultjson/result.go
+!/4 task/internal/application/parse.go
+!/4 task/internal/application/parse_test.go
+!/4 task/internal/domain/attempt.go
+!/4 task/internal/domain/parser.go
+!/4 task/internal/domain/parser_test.go
+!/4 task/internal/infrastructure/config.go
+!/4 task/internal/infrastructure/config_test.go
+!/4 task/internal/infrastructure/server.go
+!/4 task/scripts/smoke.sh
+!/5 task/.env.example
+!/5 task/README.md
+!/5 task/cmd/sms-parser/main.go
+!/5 task/docs/checks.md
+!/5 task/docs/openapi.yaml
+!/5 task/docs/task5.md
+!/5 task/go.mod
+!/5 task/internal/adapters/inbound/http/http.go
+!/5 task/internal/adapters/inbound/http/http_test.go
+!/5 task/internal/adapters/inbound/http/integration_test.go
+!/5 task/internal/adapters/inbound/http/metrics.go
+!/5 task/internal/adapters/inbound/http/reopen_integration_test.go
+!/5 task/internal/adapters/outbound/journal.go
+!/5 task/internal/adapters/outbound/journal_test.go
+!/5 task/internal/adapters/resultjson/result.go
+!/5 task/internal/application/invalid_result_test.go
+!/5 task/internal/application/parse.go
+!/5 task/internal/application/parse_test.go
+!/5 task/internal/domain/attempt.go
+!/5 task/internal/domain/parser.go
+!/5 task/internal/domain/parser_test.go
+!/5 task/internal/infrastructure/config.go
+!/5 task/internal/infrastructure/config_test.go
+!/5 task/internal/infrastructure/server.go
+!/5 task/scripts/smoke.sh
+!/5 task/task5.txt
+!/README.md
+!/public-files.sha256
+!/scripts/make_submission.py
+!/sms_parser.go
+!/sms_project_guide/check_task3_task4.md
+!/sms_project_guide/knowledge_map.md
+!/sms_project_guide/task1_info.md
+!/sms_project_guide/task2_info.md
+!/sms_project_guide/task3_info.md
+!/sms_project_guide/task4_info.md

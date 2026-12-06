@@ -1,0 +1,223 @@
+
+Профессиональная ситуация. Команда получает исследовательский или учебный прототип компонента обработки данных/ИИ и краткое описание 
+потребности пользователя. Необходимо определить, что требуется для превращения прототипа в управляемый программный продукт.
+Исходные данные:
+• описание предметной задачи и исходный прототип/репозиторий;
+• перечень предполагаемых пользователей/заинтересованных сторон;
+• ограничения по данным, времени выполнения, окружению или интеграции.
+Содержание задания:
+• сформулировать problem statement и границы продукта;
+• выделить заинтересованные стороны и сценарии использования;
+• определить не менее пяти существенных характеристик качества и способы их проверки;
+• зафиксировать основные допущения, ограничения и риски;
+• сформировать паспорт проекта и первичный backlog.
+Создаваемые артефакты:
+• паспорт проекта;
+• карта заинтересованных сторон;
+• перечень quality attributes с проверяемыми критериями;
+• первичный backlog.
+Критерии успешного выполнения:
+• границы продукта сформулированы однозначно;
+• характеристики качества связаны с реальным контекстом использования;
+• критерии сформулированы проверяемо;
+• обучающийся способен объяснить, почему выбранные характеристики важны для продукта.
+
+
+
+Приложить эксель таблицу с файлом прототипа.
+Первая вкладка - титульный лист
+Студент ФИО, адрес почты, номер группы
+Номер варианта, описание задания, с критериями успешного выполнения.
+
+Чтобы узнать номер своего варианта.
+
+Берём первую латинскую букву из email
+
+Находим её порядковый номер в английском алфавите:
+a=1, b=2, c=3, ..., z=26.
+Проверяем:
+если номер делится на 3 → вариант 3;
+иначе если делится на 2 → вариант 2;
+иначе вариант 1.
+
+Вариант 1 
+
+
+ Классификатор тональности отзывов интернет-магазина
+Проблема бизнеса
+«Отдел маркетинга устал вручную разбирать 10 000 отзывов в день. Негативные отзывы про "брак" и "не доставили" теряются среди общих комментариев. Маркетологи хотят автоматически помечать отзывы с оценкой 1-2 звезды как "критические" и пересылать их в службу качества в течение 15 минут. Отдел Data Science за неделю сделал прототип на Java с использованием предобученной модели — точность 89%. Но код написан "на коленке" одним стажёром.»
+
+Прототип ReviewClassifier.java
+import java.io.*;
+import java.util.*;
+
+public class ReviewClassifier {
+    private static final String MODEL_PATH = "C:\\models\\sentiment_v1.bin";
+    private static final String LOG_PATH = "C:\\logs\\reviews.log";
+    
+    private Map<String, Double> weights;
+    
+    public ReviewClassifier() throws Exception {
+        weights = new HashMap<>();
+        // Загрузка модели
+        try (ObjectInputStream ois = new ObjectInputStream(
+                new FileInputStream(MODEL_PATH))) {
+            weights = (Map<String, Double>) ois.readObject();
+        }
+    }
+    
+    public String classify(String reviewText) {
+        System.out.println("[DEBUG] Review: " + reviewText);
+        
+        double score = 0;
+        for (String word : reviewText.split(" ")) {
+            if (weights.containsKey(word)) {
+                score += weights.get(word);
+            }
+        }
+        
+        String result = score > 0 ? "positive" : "negative";
+        
+        // Логируем для аудита
+        FileWriter fw = new FileWriter(LOG_PATH, true);
+        fw.write(reviewText + " | " + result + "\n");
+        fw.close();
+        
+        return result;
+    }
+    
+    public static void main(String[] args) throws Exception {
+        ReviewClassifier classifier = new ReviewClassifier();
+        System.out.println(classifier.classify(
+            "Товар ужасный, сломался через день! Иван, +0-000-000-00-00"));
+    }
+}
+
+
+Вариант 2
+Детектор аномалий в потоке показаний IoT-датчиков
+
+Проблема бизнеса
+«На производстве установили 500 датчиков вибрации на станках. Инженеры хотят, чтобы система в реальном времени ловила аномалии — если вибрация резко растёт, это предвестник поломки. Отдел R&D написал прототип на C++ — точность 94% на исторических данных. Но код работает только в режиме "запустил и забыл", падает раз в сутки, и ни один инженер не понимает, почему.»
+
+Прототип anomaly_detector.cpp
+#include <iostream>
+#include <fstream>
+#include <vector>
+#include <cmath>
+#include <unistd.h>
+
+using namespace std;
+
+double THRESHOLD = 2.5;
+string CONFIG_FILE = "/home/dev/config.txt";
+
+vector<double> load_history() {
+    vector<double> history;
+    ifstream f("/data/history.csv");
+    double val;
+    while (f >> val) history.push_back(val);
+    return history;
+}
+
+bool is_anomaly(double value, vector<double> history) {
+    double sum = 0;
+    for (double v : history) sum += v;
+    double mean = sum / history.size();
+    
+    double var = 0;
+    for (double v : history) var += (v - mean) * (v - mean);
+    double std_dev = sqrt(var / history.size());
+    
+    return abs(value - mean) > THRESHOLD * std_dev;
+}
+
+int main() {
+    vector<double> history = load_history();
+    
+    while (true) {
+        double current_value;
+        cin >> current_value;
+        
+        if (is_anomaly(current_value, history)) {
+            cout << "ALARM! Value: " << current_value << endl;
+            ofstream log("/var/log/anomalies.log", ios::app);
+            log << current_value << "\n";
+        }
+        
+        history.push_back(current_value);
+        usleep(100000);
+    }
+    return 0;
+}
+
+
+
+Вариант 3. 
+Микросервис извлечения сущностей из SMS-уведомлений
+Проблема бизнеса
+Банк получает SMS от клиентов с запросами типа "Заблокируйте карту 1234, потерял". Сейчас 30 операторов вручную вытаскивают номер карты и тип операции. Data Science сделал прототип на Go —NER-модель, точность 91%. Но код написан за два дня, и никто не уверен, что он выдержит нагрузку в час пик — 500 SMS в минуту.
+
+
+Прототип sms_parser.go
+
+package main
+
+import (
+	"fmt"
+	"io/ioutil"
+	"log"
+	"regexp"
+	"strings"
+	"time"
+)
+
+var cardRegex = regexp.MustCompile(`\d{16}`)
+var phoneRegex = regexp.MustCompile(`\+?\d{11}`)
+
+type Request struct {
+	Text string
+}
+
+type Result struct {
+	Card  string
+	Phone string
+	Type  string
+}
+
+func parse(req Request) Result {
+	log.Println("Processing: ", req.Text)
+	
+	r := Result{}
+	
+	if m := cardRegex.FindString(req.Text); m != "" {
+		r.Card = m
+	}
+	if m := phoneRegex.FindString(req.Text); m != "" {
+		r.Phone = m
+	}
+	
+	lower := strings.ToLower(req.Text)
+	if strings.Contains(lower, "заблоки") {
+		r.Type = "block"
+	} else if strings.Contains(lower, "разблоки") {
+		r.Type = "unblock"
+	} else {
+		r.Type = "unknown"
+	}
+	
+	// Сохраняем в файл для отчёта
+	data := fmt.Sprintf("%v|%s|%s|%s\n", time.Now(), r.Card, r.Phone, r.Type)
+	ioutil.WriteFile("/tmp/parsed.txt", []byte(data), 0644)
+	
+	return r
+}
+
+func main() {
+	for {
+		var text string
+		fmt.Scanln(&text)
+		res := parse(Request{Text: text})
+		fmt.Printf("%+v\n", res)
+	}
+}

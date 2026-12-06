@@ -1,0 +1,372 @@
+openapi: 3.0.3
+info:
+  title: API банковского SMS-парсера
+  version: 1.0.0
+  description: |
+    Внутренний контракт варианта 3. Один вызов разбирает одно SMS и возвращает
+    подсказку либо причину ручной проверки. message_id назначает шлюз.
+    Готовность и метрики доступны по внутренним маршрутам. HTTP допускается
+    для локальной разработки на IP-адресе loopback. Остальные подключения к
+    серверу используют TLS.
+servers:
+  - url: https://sms-parser.internal.example
+    description: Условный адрес для настройки стенда
+tags:
+  - name: Parsing
+  - name: Operations
+paths:
+  /api/v1/sms/parse:
+    post:
+      tags: [Parsing]
+      operationId: parseSms
+      summary: Разобрать одно банковское SMS
+      description: |
+        Принимает JSON в UTF-8. Проверки доступа, размера и полей выполняются
+        до извлечения. Рабочий предел HTTP-тела — 32 КиБ, нарушение даёт 400.
+        Не передавайте персональные данные в message_id. Совпадение ID с любым
+        служебным токеном и очевидные формы телефона или карты дают 400.
+        Успешная запись результата обязательна для обеих веток ответа 200.
+        Неоднозначное SMS с валидными полями даёт 200/manual_review после сохранения.
+        При недоступности журнала возвращается 503/service_unavailable.
+        Повтор использует прежний message_id и может добавить строку попытки.
+        Дедупликация тикетов выполняется в CRM.
+      security:
+        - gatewayBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParseRequest'
+            examples:
+              block:
+                summary: Однозначная блокировка
+                value:
+                  message_id: sms-001
+                  text: 'Заблокируйте карту 0007, потерял'
+              ambiguous:
+                summary: Два разных кандидата
+                value:
+                  message_id: sms-002
+                  text: 'Заблокируйте карту 1234 и карту 5678'
+              unblock:
+                summary: Разблокировка с непрерывным 16-значным номером
+                value:
+                  message_id: sms-003
+                  text: 'Разблокируйте карту 1111222233330007'
+      responses:
+        '200':
+          description: Результат попытки сохранён. Ответ содержит parsed или manual_review.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParseResponse'
+              examples:
+                parsed:
+                  summary: Результат извлечения
+                  value:
+                    message_id: sms-001
+                    status: parsed
+                    operation: block
+                    card_last4: '0007'
+                manual:
+                  summary: Требуется оператор
+                  value:
+                    message_id: sms-002
+                    status: manual_review
+                    reason: ambiguous_card
+                parsedUnblock:
+                  summary: Разблокировка
+                  value:
+                    message_id: sms-003
+                    status: parsed
+                    operation: unblock
+                    card_last4: '0007'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /metrics:
+    get:
+      tags: [Operations]
+      operationId: getMetrics
+      summary: Экспортировать служебные метрики API
+      security:
+        - monitoringBearer: []
+      responses:
+        '200':
+          description: Метрики в формате Prometheus. Каждый POST разбора учитывается один раз. В метках только фиксированные категории.
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: |
+                # TYPE sms_parser_http_requests_total counter
+                sms_parser_http_requests_total{status="200",outcome="parsed"} 38
+                sms_parser_http_requests_total{status="200",outcome="manual_review"} 2
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /health:
+    get:
+      tags: [Operations]
+      operationId: getHealth
+      summary: Проверить жизнеспособность процесса
+      description: Доступен проверке инфраструктуры по отдельному внутреннему маршруту.
+      security: []
+      responses:
+        '200':
+          description: Процесс отвечает.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alive'
+              example:
+                status: alive
+  /ready:
+    get:
+      tags: [Operations]
+      operationId: getReadiness
+      summary: Проверить готовность к запросам
+      description: |
+        Доступен проверке инфраструктуры по отдельному внутреннему маршруту.
+        Ответ 200 после инициализации обработчика и правил при доступном журнале результатов.
+      security: []
+      responses:
+        '200':
+          description: Парсер готов обслуживать запросы.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ready'
+              example:
+                status: ready
+        '503':
+          description: Обработчик или журнал результатов недоступен.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - properties:
+                      code:
+                        enum: [not_ready]
+              example:
+                code: not_ready
+                request_id: req-1010
+components:
+  securitySchemes:
+    gatewayBearer:
+      type: http
+      scheme: bearer
+      description: Служебный токен авторизованного SMS-шлюза. Передаётся только по HTTPS.
+    monitoringBearer:
+      type: http
+      scheme: bearer
+      description: Отдельный служебный токен платформы мониторинга. Передаётся только по HTTPS.
+  schemas:
+    MessageId:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}(?![\s\S])'
+      not:
+        pattern: '^(?:[0-9]{11}|[0-9]{16})$'
+      description: |
+        Стабильный непрозрачный ключ, который шлюз формирует независимо от
+        персональных данных и сохраняет при повторной доставке. Сервер также
+        отклоняет ID с последовательностями из 11 или 16 цифр подряд или
+        через точку, дефис или подчёркивание, включая последовательности в
+        составе ID. Канонический UUID или UUID в конце ID после разделителя
+        проходит числовую проверку. Шлюз отвечает за происхождение ID.
+    ParseRequest:
+      type: object
+      additionalProperties: false
+      required: [message_id, text]
+      properties:
+        message_id:
+          $ref: '#/components/schemas/MessageId'
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          pattern: '[^\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]'
+          description: От 1 до 2048 символов Unicode, хотя бы один символ вне пробельного набора.
+    ParseResponse:
+      oneOf:
+        - $ref: '#/components/schemas/ParsedSms'
+        - $ref: '#/components/schemas/ManualReview'
+      discriminator:
+        propertyName: status
+        mapping:
+          parsed: '#/components/schemas/ParsedSms'
+          manual_review: '#/components/schemas/ManualReview'
+    ParsedSms:
+      type: object
+      additionalProperties: false
+      required: [message_id, status, operation, card_last4]
+      properties:
+        message_id:
+          $ref: '#/components/schemas/MessageId'
+        status:
+          type: string
+          enum: [parsed]
+        operation:
+          type: string
+          enum: [block, unblock]
+        card_last4:
+          type: string
+          minLength: 4
+          maxLength: 4
+          pattern: '^[0-9]{4}$'
+          description: Последние четыре цифры, включая ведущие нули.
+    ManualReview:
+      type: object
+      additionalProperties: false
+      required: [message_id, status, reason]
+      properties:
+        message_id:
+          $ref: '#/components/schemas/MessageId'
+        status:
+          type: string
+          enum: [manual_review]
+        reason:
+          type: string
+          enum:
+            - conflicting_operations
+            - negated_operation
+            - unknown_operation
+            - ambiguous_card
+            - missing_card
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [code, request_id]
+      properties:
+        code:
+          type: string
+          enum:
+            - invalid_request
+            - unauthenticated
+            - forbidden
+            - rate_limited
+            - internal_error
+            - service_unavailable
+            - not_ready
+        request_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}(?![\s\S])'
+          description: Серверный идентификатор запроса без данных из тела SMS.
+    Alive:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [alive]
+    Ready:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ready]
+  responses:
+    BadRequest:
+      description: Невалидный UTF-8, JSON, значение поля или превышен лимит входа.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorResponse'
+              - properties:
+                  code:
+                    enum: [invalid_request]
+          example:
+            code: invalid_request
+            request_id: req-1001
+    Unauthorized:
+      description: Требуется ровно один заголовок Authorization с действующим служебным токеном.
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+          example: Bearer
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorResponse'
+              - properties:
+                  code:
+                    enum: [unauthenticated]
+          example:
+            code: unauthenticated
+            request_id: req-1002
+    Forbidden:
+      description: Служебный токен не даёт полномочий на этот маршрут.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorResponse'
+              - properties:
+                  code:
+                    enum: [forbidden]
+          example:
+            code: forbidden
+            request_id: req-1003
+    TooManyRequests:
+      description: Достигнут лимит обработки. Шлюз сохраняет SMS для повтора.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorResponse'
+              - properties:
+                  code:
+                    enum: [rate_limited]
+          example:
+            code: rate_limited
+            request_id: req-1004
+    InternalError:
+      description: Неожиданная ошибка. Ответ не содержит стек, исключение и исходный текст SMS.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorResponse'
+              - properties:
+                  code:
+                    enum: [internal_error]
+          example:
+            code: internal_error
+            request_id: req-1005
+    Unavailable:
+      description: Работающий HTTP-слой обнаружил временную недоступность обработчика или обязательного журнала результатов.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorResponse'
+              - properties:
+                  code:
+                    enum: [service_unavailable]
+          example:
+            code: service_unavailable
+            request_id: req-1006
